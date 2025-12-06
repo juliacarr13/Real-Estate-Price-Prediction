@@ -1,0 +1,210 @@
+---
+title: "Final Project"
+format: gfm
+author: "Julia Carr"
+---
+
+The Data
+
+I chose to use a real estate and housing price prediction dataset. This dataset identifies 12 different home features that contribute to the value of a home. This dataset includes analysis on 545 homes. I will be going into real estate finance following graduation, so this dataset was immediately interesting to me. However, I wanted to approach this dataset and my problem from the perspectives of home developers. The housing market is extremely competitive so I believe this dataset and my subsequent models would be helpful for developers to understand how different home features contribute to home prices. They can then use the models to make the greatest return on their development investment.
+
+```{python}
+import pandas as pd
+
+housing = pd.read_csv('~/Downloads/Housing.csv')
+
+housing
+```
+
+Configuring the Data:
+
+I am grouping the predictors that return yes/no in terms of present home features. After grouping these features, I am running a lambda function to convert the yes/no to 1/0 for easier modeling and interpretation.
+
+```{python}
+import statsmodels.api as sm
+
+import numpy as np
+
+cols = ['mainroad', 'guestroom', 'basement', 'hotwaterheating', 'airconditioning', 'prefarea']
+
+for c in cols:
+    housing[c] = housing[c].apply(lambda x: 1 if x == 'yes' else 0)
+
+housing
+```
+
+Question: What are the key predictors of housing price, enabling developers to focus on features that offer the highest return on investment?
+Goal: Identify which home features provide the highest value uplift in predicting home price.
+
+
+Distribution Visualizations
+
+I have created several boxplots with categorical variables against home price to demonstrate the distribution of these different variables and how the increase of these features changes the spread of home price. I chose to use a boxplot as my visualization because of the categorical nature of these variables and believed it would be most clear to compare the different categories within each variable.
+
+Additionally, I created a scatterplot demonstrating the relationship between area and price. I chose to use a scatterplot because area and price are continuous numeric variables and each home can be represented by a single dot. This was a helpful visualization to analyze the overall trend of the data and begin to understand the correlation of the variables.
+
+```{python}
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+plt.figure(figsize=(8,5))
+sns.histplot(housing['price'], color='royalblue')
+plt.title("Distribution of House Prices")
+plt.show()
+```
+
+```{python}
+
+plt.figure(figsize=(10, 6))
+sns.boxplot(data=housing, x='bedrooms', y='price')
+plt.xlabel('Bedrooms')
+plt.ylabel('Price')
+plt.title('Price Distribution Across Number of Bedrooms')
+plt.show()
+
+plt.figure(figsize=(10,6))
+sns.boxplot(data=housing, x='bathrooms', y='price')
+plt.show()
+
+plt.figure(figsize=(10,6))
+sns.boxplot(data=housing, x='stories', y='price')
+plt.show()
+
+plt.figure(figsize=(10,6))
+sns.boxplot(data=housing, x='parking', y='price')
+plt.show()
+
+plt.figure(figsize=(10, 6))
+sns.boxplot(data=housing, x='furnishingstatus', y='price')
+plt.title('Price Distribution Across Furnishing Status')
+plt.xlabel('Furnishing Status')
+plt.ylabel('Price')
+plt.show()
+```
+
+```{python}
+plt.figure(figsize=(10, 6))
+sns.scatterplot(data=housing, x = 'area', y='price')
+plt.title('Relationship Between Home Size and Price')
+plt.xlabel('Area')
+plt.ylabel('Price')
+plt.show()
+```
+
+Linear Regression Model
+
+I began by running a linear regression model to better understand how each feature changes home price holding all else constant. Furthermore, I will be able to interpret the coefficients to better answer my question and fulfill my goal.
+
+```{python}
+import statsmodels.api as sm
+
+X = housing.drop(columns = ['price', 'furnishingstatus'])
+y = housing['price']
+
+X = sm.add_constant(X)
+
+model1 = sm.OLS(y, X).fit()
+
+print(model1.summary())
+```
+
+```{python}
+model2 = sm.formula.ols('price~C(furnishingstatus)', housing).fit().summary()
+
+model2
+```
+
+Linear Regression Interpretation: The linear regression model returns an r-squared value of 67.5% meaning that the model explains 67.3% of the variation. Most of the variables have a p-value < 0.005 except for bedrooms and guestroom meaning that those variables are not statistically significant in this model. However, after analyzing the resulting coefficients, I identified that many of the coefficients were unusually high numbers. Furthermore, the model had a note that the large coefficient numbers may indicate strong multicollinearity, which confirmed my initial skepticism.
+
+Corr Plot
+
+To find the variables with the strongest multicollinearity, I made a heatmap that gave the correlation between all of the variables. Any boxes showing white or red coloring indicate highest multicollinearity. From this plot, I can determine what variables to remove from the model in attempts to further clean the model in attempt to come to the best interpretation and conclusion. 
+
+```{python}
+corr = housing.corr(numeric_only=True)
+
+# Sort from strongest to weakest correlation
+# Plot
+plt.figure(figsize=(6, 10))
+sns.heatmap(
+    corr,
+    annot=True,
+    cmap="vlag",
+    fmt=".2f"
+)
+
+plt.title("Correlation of Home Features with Price", fontsize=14)
+plt.ylabel("Home Features")
+plt.xlabel("Correlation with Price")
+plt.show()
+
+```
+
+Linear Regression with selected variables
+
+I began by removing the bedrooms variable as it has high correlation with both bathrooms and stories. 
+As a result, I got an adusted r-squared value of 66.5% which was just about the same as the original model.
+
+```{python}
+import statsmodels.api as sm
+
+features = ['area', 'bathrooms', 
+'stories', 'mainroad', 'guestroom', 'basement', 
+'hotwaterheating', 'airconditioning', 'parking', 'prefarea']
+X = housing[features]
+y = housing['price']
+
+X = sm.add_constant(X)
+model3 = sm.OLS(y, X).fit()
+print(model3.summary())
+
+```
+
+Next, I removed guestroom because of its high correlation with basement and believed it would have similar affect as bedroom.
+This model resulted in an adjusted r-squared value of 66.2%, again very similar to the original model. However, I was still getting high coefficient numbers indicating that multicollinearity was still present.
+
+```{python}
+import statsmodels.api as sm
+
+features = ['area', 'bathrooms', 
+'stories', 'mainroad', 'basement', 
+'hotwaterheating', 'airconditioning', 'parking', 'prefarea']
+X = housing[features]
+y = housing['price']
+
+X = sm.add_constant(X)
+model4 = sm.OLS(y, X).fit()
+print(model4.summary())
+```
+
+In this model, I removed area from the features. In this model, I was no longer getting the note about multicollinearity but still had very high coefficients.
+```{python}
+import statsmodels.api as sm
+
+features = ['bathrooms', 
+'stories', 'mainroad', 'basement', 
+'hotwaterheating', 'airconditioning', 'parking', 'prefarea']
+X = housing[features]
+y = housing['price']
+
+X = sm.add_constant(X)
+model5 = sm.OLS(y, X).fit()
+print(model5.summary())
+```
+
+Finally, I removed bathrooms and hot water heating and was able to get the coefficient numbers to a reasonable level without the adjusted r-squared to drop too much. This was my best fitting model and while the note signalling multicollinearity, the coefficients made the most sense.
+
+```{python}
+import statsmodels.api as sm
+
+features = ['area', 'bedrooms', 
+'stories', 'mainroad', 'guestroom', 'basement', 'airconditioning', 'parking', 'prefarea']
+X = housing[features]
+y = housing['price']
+
+X = sm.add_constant(X)
+model4 = sm.OLS(y, X).fit()
+print(model4.summary())
+```
+
+The analysis shows that the features offering the strongest return on investment are area, number of stories, air conditioning, parking, basement, preferred location, and bedrooms, as these consistently demonstrate the largest and most statistically significant effects on housing price. By prioritizing these high-impact attributes, developers can make more strategic investment decisions and allocate resources toward the upgrades that most effectively increase home value and overall profitability.
